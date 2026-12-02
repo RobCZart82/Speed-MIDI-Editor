@@ -121,6 +121,17 @@ protected:
     int deltaTicks;
 };
 
+class Command_SetConductorEnd : public EditorUndoCommand
+{
+public:
+    Command_SetConductorEnd(int before, int after) : before(before), after(after) { }
+    void redo() override;
+    void undo() override;
+private:
+    int before;
+    int after;
+};
+
 class Command_ShiftConductorText : public EditorUndoCommand
 {
 public:

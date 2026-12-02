@@ -13,6 +13,7 @@
 #include "smfdocument.h"
 #include "buildversion.h"
 
+#include <QAction>
 #include <QFile>
 #include <QFileInfo>
 #include <QMouseEvent>
@@ -623,6 +624,72 @@ static bool reloadDocument(const QByteArray& bytes)
     DocRoot loaded;EditorState state;return loaded.load(&input,&state);
 }
 
+static int savedConductorEndTick(const QByteArray& bytes)
+{
+    QBuffer buffer;buffer.setData(bytes);CHECK(buffer.open(QIODevice::ReadOnly));
+    SmfDocument output(&buffer);CHECK(output.load());
+    return int(output.trackList[0]->endTick);
+}
+
+static void conductorEndAfterMeasureEdits()
+{
+    // At, inside, and after the global selection's start; before any notes.
+    for(const int original : {0,1920,2400,3840,5760})
+    {
+        EditorTestWindow window;auto* doc=window.document();
+        doc->conductorEndTick=original;
+        EditorState state=window.editor()->getEditorState();
+        state.setGlobalMeasureSelection(1,1,doc);
+        window.editor()->csApplyStateAndUpdate(state);
+        const auto before=savedDocument(window);
+        CHECK(savedConductorEndTick(before)==original);
+        auto checkEdit=[&](QAction* action,int expected)
+        {
+            action->trigger();
+            CHECK(doc->conductorEndTick==expected);
+            const auto after=savedDocument(window);
+            CHECK(savedConductorEndTick(after)==expected);
+            CHECK(reloadDocument(after));
+            window.getUI()->actionEdit_Undo->trigger();
+            CHECK(savedDocument(window)==before);
+            window.getUI()->actionEdit_Redo->trigger();
+            CHECK(savedDocument(window)==after);
+            window.getUI()->actionEdit_Undo->trigger();
+            CHECK(savedDocument(window)==before);
+        };
+        checkEdit(window.getUI()->actionEdit_InsertSelectedRange,original<=1920 ? original : original+1920);
+        checkEdit(window.getUI()->actionEdit_Delete,original<=1920 ? original : qMax(1920,original-1920));
+    }
+}
+
+static void conductorEndInsertionBoundary()
+{
+    EditorTestWindow window;auto* doc=window.document();
+    doc->midiTicksPerWholeNote=4*32767;
+    doc->measureItemList[0]->timeSignatureNominator=32;
+    doc->measureItemList[0]->timeSignatureDenominator=1;
+    doc->conductorEndTick=int(doc->maximumSupportedTick())-100;
+    // Small enough MIDI delta times; these file-level events are not moved.
+    for(qint64 tick=250000000;tick<doc->conductorEndTick;tick+=250000000)
+    {
+        auto* meta=new SmfMetaEvent;
+        meta->metaEventType=SMF_META_EVENT_TYPE_COPYRIGHT;
+        meta->tickPosition=quint32(tick);
+        meta->dataFromString(QStringLiteral("copyright"));
+        doc->metaEventList.append(meta);
+    }
+    EditorState state;state.setStartupDefaultState(doc);state.setGlobalMeasureSelection(0,1,doc);
+    window.editor()->csApplyStateAndUpdate(state);
+    const auto before=savedDocument(window);CHECK(reloadDocument(before));
+    int warnings=0;QTimer responder;QObject::connect(&responder,&QTimer::timeout,[&]() {
+        if(auto* message=qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) { ++warnings;message->accept(); }
+    });
+    responder.start(10);window.getUI()->actionEdit_InsertSelectedRange->trigger();responder.stop();
+    CHECK(warnings==1);CHECK(savedDocument(window)==before);
+    CHECK(window.editor()->getEditorState()==state);
+    CHECK(!window.getUI()->actionEdit_Undo->isEnabled());
+}
+
 static void conductorTextInsertion()
 {
     for(int insertionMeasure : {0,1})
@@ -760,6 +827,7 @@ static void conductorPasteDifferentMeter()
             meta->dataFromString(QStringLiteral("target %1").arg(tick));doc->metaEventList.append(meta);
         }
         doc->trackList[0]->insertEvent(note(3840,480));
+        doc->conductorEndTick=5760;
         state=target.editor()->getEditorState();state.setGlobalMeasureSelection(1,1,doc);
         target.editor()->csApplyStateAndUpdate(state);const auto before=savedDocument(target);
         target.getUI()->actionEdit_Paste->trigger();CHECK(doc->metaEventList.size()==3);
@@ -771,6 +839,7 @@ static void conductorPasteDifferentMeter()
             if(meta->dataToString()==QStringLiteral("target 0"))keep=meta->tickPosition==0;
         }
         CHECK(tail && incoming && keep);const auto after=savedDocument(target);CHECK(reloadDocument(after));
+        CHECK(savedConductorEndTick(after)==5760+480*(numerator-4));
         target.getUI()->actionEdit_Undo->trigger();CHECK(savedDocument(target)==before);
         target.getUI()->actionEdit_Redo->trigger();CHECK(savedDocument(target)==after);
     }
@@ -863,6 +932,8 @@ int main(int argc, char** argv)
     conductorTextDeleteAndClipboard();
     conductorPasteDifferentMeter();
     conductorPasteTailBoundary();
+    conductorEndAfterMeasureEdits();
+    conductorEndInsertionBoundary();
     conductorTextInsertion();
     conductorInsertionBoundary();
     writeAndQuantizeBoundaries(application);
