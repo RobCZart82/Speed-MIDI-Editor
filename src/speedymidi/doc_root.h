@@ -57,6 +57,7 @@ public:
     int roundUpTicksToMeasureBorder(int ticks) const;
     int getMaxTicks() const;
     qint64 maximumSupportedTick() const;
+    qint64 conductorEndAfterMeasureEdit(int left, int right, qint64 insertedLength) const;
     bool supportsTickInterval(qint64 start, qint64 end) const;
     bool hasSupportedEventTicks() const;
     static bool isTimedConductorMetaEvent(const SmfMetaEvent* event);

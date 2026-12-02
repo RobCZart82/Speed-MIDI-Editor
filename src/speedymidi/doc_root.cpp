@@ -359,6 +359,14 @@ bool DocRoot::supportsTickInterval(qint64 start, qint64 end) const
            start >= 0 && end >= start && end <= maximumSupportedTick();
 }
 
+qint64 DocRoot::conductorEndAfterMeasureEdit(int left, int right, qint64 insertedLength) const
+{
+    // EOT marks an exclusive boundary: edits starting at or after it leave it in place.
+    if(conductorEndTick <= left)return conductorEndTick;
+    if(conductorEndTick < right)return qMin(qint64(conductorEndTick),qint64(left)+insertedLength);
+    return qint64(conductorEndTick) - (right-left) + insertedLength;
+}
+
 bool DocRoot::hasSupportedEventTicks() const
 {
     if(!supportsTickInterval(0,conductorEndTick))return false;

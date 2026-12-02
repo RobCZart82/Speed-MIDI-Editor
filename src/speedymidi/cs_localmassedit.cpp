@@ -154,8 +154,12 @@ void CS_LocalMassEdit::actionEdit_Delete_Triggered()
         // When deleting global measures, modify the measure items as required
         if(selMode == S_GlobalMeasure)
         {
-            deleteMeasureItems_(getEditorState().selection.ticksLeft,
-                                getEditorState().selection.ticksRight);
+            const int left=getEditorState().selection.ticksLeft;
+            const int right=getEditorState().selection.ticksRight;
+            const int conductorEnd=int(docRoot->conductorEndAfterMeasureEdit(left,right,0));
+            if(conductorEnd != docRoot->conductorEndTick)
+                addCommand(new Command_SetConductorEnd(docRoot->conductorEndTick,conductorEnd));
+            deleteMeasureItems_(left,right);
 
             // adjust the global measure selection to the first non deleted measure
             EditorState newState=getEditorState();
@@ -455,7 +459,9 @@ void CS_LocalMassEdit::insertMeasures(int nMeasures)
     const qint64 delta=qint64(nMeasures)*ticksPerInsertedMeasure;
     const qint64 maxTick=INT_MAX - qint64(docRoot->midiTicksPerWholeNote) *
                                    EDITOR_MAX_TIME_SIGNATURE_DENOMINATOR;
-    bool valid=nMeasures > 0 && canInsertCells_(left,delta,0,docRoot->trackList.size()-1);
+    const qint64 conductorEnd=docRoot->conductorEndAfterMeasureEdit(left,left,delta);
+    bool valid=nMeasures > 0 && canInsertCells_(left,delta,0,docRoot->trackList.size()-1) &&
+               docRoot->supportsTickInterval(0,conductorEnd);
     for(const DocMeasureItem* item : docRoot->measureItemList)
         if(item->tickPosition >= qMax(1,left) && qint64(item->tickPosition)+delta > maxTick)
             valid=false;
@@ -472,6 +478,8 @@ void CS_LocalMassEdit::insertMeasures(int nMeasures)
     beginMacro(tr("Insert %n Measure(s)","",nMeasures),
                EditorRange(left,-1,getEditorState().selection.ticksRight,-1));
     EditorState newState=getEditorState();
+    if(conductorEnd != docRoot->conductorEndTick)
+        addCommand(new Command_SetConductorEnd(docRoot->conductorEndTick,int(conductorEnd)));
     addCommand(new Command_ShiftConductorText(left,ticksToInsert));
     if(getEditorState().selection.ticksLeft == 0)    // Insert measures at the beginning of the piece?
     {

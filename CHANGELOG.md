@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the conductor End-of-Track boundary aligned when inserting, deleting or replacing whole measures, preserving trailing silence and exact Undo/Redo. Reject edits that would move that boundary beyond the supported tick range.
+
 - Make native IPC regression waits condition-driven and bounded, avoiding fixed-delay timer races on busy CI runners without skipping protocol checks.
 
 - Keep conductor cue/lyrics/text aligned during global measure deletion and replacement. Whole-measure Cut/Copy/Paste now preserves these events through a validated V6 clipboard payload, while V1–V5 fallback formats remain available.

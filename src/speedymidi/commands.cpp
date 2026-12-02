@@ -125,6 +125,16 @@ void Command_DeleteMeasureItem::undo()
     owningObject=false;
 }
 
+void Command_SetConductorEnd::redo()
+{
+    docRoot->conductorEndTick=after;
+}
+
+void Command_SetConductorEnd::undo()
+{
+    docRoot->conductorEndTick=before;
+}
+
 void Command_ShiftConductorText::redo()
 {
     if(!initialized)

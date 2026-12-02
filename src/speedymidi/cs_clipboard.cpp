@@ -585,17 +585,21 @@ void CS_Clipboard::deserializeAndPasteIntoSelection(QDataStream& dataStream, boo
         qint64 start=getEditorState().selection.ticksLeft;
         qint64 length=clipboardTickRange;
         qint64 shift=0;
+        qint64 conductorEnd=docRoot->conductorEndTick;
         if(clipboardSelMode == S_GlobalMeasure)
         {
             const int first=getFirstSelectedMeasureIndex();
             const int count=qMin(getNumberOfSelectedMeasures(),clipboardNumberOfMeasures);
             start=docRoot->measureToTicks(first);
             length=clipboardDoc->measureToTicks(count);
-            shift=length-(qint64(docRoot->measureToTicks(first+count))-start);
+            const int end=docRoot->measureToTicks(first+count);
+            shift=length-(qint64(end)-start);
+            conductorEnd=docRoot->conductorEndAfterMeasureEdit(int(start),end,length);
         }
         else if(!getEditorState().selection.oneCellSelectedPerTrack())
             length=qMin(length,qint64(getEditorState().selection.ticksRight)-start);
-        valid=start >= 0 && length > 0 && start+length <= maxTick;
+        valid=start >= 0 && length > 0 && start+length <= maxTick &&
+              docRoot->supportsTickInterval(0,conductorEnd);
         if(shift > 0)
         {
             for(const auto* event : docRoot->metaEventList)
@@ -727,6 +731,11 @@ void CS_Clipboard::pasteGlobalMeasures(DocRoot* clipboardDoc, const QList<Editor
                                 documentOverwriteTicksRight, docRoot->trackList.size()-1));
     }
 
+    const int conductorEnd=int(docRoot->conductorEndAfterMeasureEdit(documentOverwriteTicksLeft,
+                                                                    documentOverwriteTicksRight,
+                                                                    overwriteTickLength));
+    if(conductorEnd != docRoot->conductorEndTick)
+        addCommand(new Command_SetConductorEnd(docRoot->conductorEndTick,conductorEnd));
     deleteMeasureItems_(documentOverwriteTicksLeft, documentOverwriteTicksRight);
 
     // ------------------------------------------------------------------------------------------------
