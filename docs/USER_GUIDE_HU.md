@@ -44,6 +44,8 @@ A program Standard MIDI fájlokat szerkeszt. Nem garantálja minden gyártóspec
 
 A System Exclusive (SysEx) csomagok megnyitás és mentés során megmaradnak, a több részre bontott csomagokkal együtt. A normál sávokon a kijelölés szerinti másolás, beillesztés, törlés és visszavonás ezekre is hat; a vezérlősáv csomagjai globális fájladatok maradnak. A lejátszás és a MIDI Thru nem küldi ki a SysEx-csomagokat, ezért az ezekben tárolt eszközbeállításokat külön kell alkalmazni.
 
+**Következő kiadás:** Teljes ütemek beszúrása és törlése eltolja a vezérlősáv későbbi SysEx-csomagjait. A nulladik ticken lévő inicializálás a helyén marad. A törölt rész csomagjai a törlés kezdetére kerülnek, így a többrészes üzenetek együtt maradnak. Beillesztéskor a célterület csomagjai az új ütemrész végéig megtartják relatív helyüket, az azon túlnyúló részek az új végpontra kerülnek. A későbbi csomagok a hosszkülönbséggel tolódnak el. A vágólap a vezérlősáv SysEx-adatait kihagyja.
+
 ## 4. Sávok és időtartomány kijelölése
 
 Kattints a zongorarácsra a szerkesztési pozíció beállításához és cella kijelöléséhez. Húzd az egeret a cellákon és/vagy sávokon át egy időtartomány kijelöléséhez. A Szerkesztés és Segédeszközök menü több parancsa a kijelölt tartományra vonatkozik; tömeges művelet előtt ellenőrizd a kijelölt ütemeket és sávokat. A **Select All** a dokumentum szerkeszthető tartományát jelöli ki.

@@ -121,6 +121,16 @@ protected:
     int deltaTicks;
 };
 
+class Command_RetimeConductorPackets : public EditorUndoCommand
+{
+public:
+    Command_RetimeConductorPackets(const DocRoot& document, int left, int right, int length);
+    void redo() override;
+    void undo() override { redo(); }
+private:
+    QList<QPair<SmfSysExEvent*,quint32>> alternateTicks;
+};
+
 class Command_SetConductorEnd : public EditorUndoCommand
 {
 public:

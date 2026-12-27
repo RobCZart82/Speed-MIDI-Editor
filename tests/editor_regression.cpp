@@ -631,6 +631,74 @@ static int savedConductorEndTick(const QByteArray& bytes)
     return int(output.trackList[0]->endTick);
 }
 
+static void conductorPacketTiming()
+{
+    EditorTestWindow window;
+    auto* doc=window.document();
+    doc->conductorEndTick=5760;
+    for(int tick : {0,1920,2400,3840,5760})
+    {
+        auto* packet=new SmfSysExEvent;
+        packet->tickPosition=tick;
+        packet->sysExType=tick==2400 ? 0xf7 : 0xf0;
+        packet->dataLength=tick==1920 ? 2 : 3;
+        packet->data=new quint8[3]{0x7d,quint8(tick/480),0xf7};
+        doc->sysExEventList.append(packet);
+    }
+    auto state=window.editor()->getEditorState();
+    state.setGlobalMeasureSelection(1,1,doc);
+    window.editor()->csApplyStateAndUpdate(state);
+    const auto original=savedDocument(window);
+    auto check=[&](QAction* action,const QList<int>& expected)
+    {
+        action->trigger();
+        const auto bytes=savedDocument(window);
+        CHECK(reloadDocument(bytes));
+        CHECK(savedConductorEndTick(bytes)==expected.last());
+        QBuffer buffer;
+        buffer.setData(bytes);
+        CHECK(buffer.open(QIODevice::ReadOnly));
+        SmfDocument output(&buffer);
+        CHECK(output.load());
+        int index=0;
+        for(auto* event : output.trackList[0]->eventList)
+        {
+            auto* packet=event->isSysExEvent();
+            if(!packet)continue;
+            CHECK(index<expected.size());
+            CHECK(packet->tickPosition==quint32(expected[index]));
+            CHECK(packet->sysExType==(index==2 ? 0xf7 : 0xf0));
+            const quint8 ids[]={0,4,5,8,12};
+            const quint8 payload[]={0x7d,ids[index],0xf7};
+            CHECK(packet->dataLength==(index==1 ? 2 : 3));
+            CHECK(!memcmp(packet->data,payload,packet->dataLength));
+            ++index;
+        }
+        CHECK(index==expected.size());
+        window.getUI()->actionEdit_Undo->trigger();
+        CHECK(savedDocument(window)==original);
+        window.getUI()->actionEdit_Redo->trigger();
+        CHECK(savedDocument(window)==bytes);
+        window.getUI()->actionEdit_Undo->trigger();
+    };
+    check(window.getUI()->actionEdit_InsertSelectedRange,{0,3840,4320,5760,7680});
+    check(window.getUI()->actionEdit_Delete,{0,1920,1920,1920,3840});
+    for(int beats : {3,4,5})
+    {
+        EditorTestWindow source;
+        auto* src=source.document();
+        src->measureItemList[0]->timeSignatureNominator=beats;
+        auto selection=source.editor()->getEditorState();
+        selection.setGlobalMeasureSelection(0,1,src);
+        source.editor()->csApplyStateAndUpdate(selection);
+        source.getUI()->actionEdit_Copy->trigger();
+        check(window.getUI()->actionEdit_Paste,{0,1920,2400,1920+480*beats,3840+480*beats});
+    }
+    state.setGlobalMeasureSelection(0,1,doc);
+    window.editor()->csApplyStateAndUpdate(state);
+    check(window.getUI()->actionEdit_InsertSelectedRange,{0,3840,4320,5760,7680});
+}
+
 static void conductorEndAfterMeasureEdits()
 {
     // At, inside, and after the global selection's start; before any notes.
@@ -846,7 +914,7 @@ static void conductorPasteDifferentMeter()
 }
 
 
-static void conductorPasteTailBoundary()
+static void conductorPasteTailBoundary(bool usePacket)
 {
     EditorTestWindow source;auto* src=source.document();src->midiTicksPerWholeNote=4*32767;
     src->measureItemList[0]->timeSignatureNominator=5;
@@ -859,8 +927,23 @@ static void conductorPasteTailBoundary()
         auto* cue=new SmfMetaEvent;cue->metaEventType=SMF_META_EVENT_TYPE_CUE_POINT;cue->tickPosition=quint32(tick);
         cue->dataFromString(QStringLiteral("filler"));doc->metaEventList.append(cue);
     }
-    auto* last=new SmfMetaEvent;last->metaEventType=SMF_META_EVENT_TYPE_LYRICS;last->tickPosition=maxTick-100;
-    last->dataFromString(QStringLiteral("tail"));doc->metaEventList.append(last);
+    if(usePacket)
+    {
+        auto* packet=new SmfSysExEvent;
+        packet->tickPosition=maxTick-100;
+        packet->sysExType=0xf0;
+        packet->dataLength=2;
+        packet->data=new quint8[2]{0x7d,0xf7};
+        doc->sysExEventList.append(packet);
+    }
+    else
+    {
+        auto* last=new SmfMetaEvent;
+        last->metaEventType=SMF_META_EVENT_TYPE_LYRICS;
+        last->tickPosition=maxTick-100;
+        last->dataFromString(QStringLiteral("tail"));
+        doc->metaEventList.append(last);
+    }
     state.setStartupDefaultState(doc);state.setGlobalMeasureSelection(0,1,doc);
     target.editor()->csApplyStateAndUpdate(state);const auto before=savedDocument(target);CHECK(reloadDocument(before));
     target.getUI()->actionEdit_Paste->trigger();CHECK(savedDocument(target)==before);
@@ -931,7 +1014,9 @@ int main(int argc, char** argv)
     application.initialize();
     conductorTextDeleteAndClipboard();
     conductorPasteDifferentMeter();
-    conductorPasteTailBoundary();
+    conductorPasteTailBoundary(false);
+    conductorPasteTailBoundary(true);
+    conductorPacketTiming();
     conductorEndAfterMeasureEdits();
     conductorEndInsertionBoundary();
     conductorTextInsertion();

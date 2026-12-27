@@ -125,6 +125,23 @@ void Command_DeleteMeasureItem::undo()
     owningObject=false;
 }
 
+Command_RetimeConductorPackets::Command_RetimeConductorPackets(
+        const DocRoot& document, int left, int right, int length)
+{
+    for(auto* packet : document.sysExEventList)
+    {
+        const auto tick=DocRoot::conductorPacketTick(packet->tickPosition,left,right,length);
+        if(tick!=packet->tickPosition)
+            alternateTicks.append(qMakePair(packet,quint32(tick)));
+    }
+}
+
+void Command_RetimeConductorPackets::redo()
+{
+    for(auto& entry : alternateTicks)
+        qSwap(entry.first->tickPosition,entry.second);
+}
+
 void Command_SetConductorEnd::redo()
 {
     docRoot->conductorEndTick=after;

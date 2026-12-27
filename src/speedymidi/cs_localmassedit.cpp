@@ -159,6 +159,8 @@ void CS_LocalMassEdit::actionEdit_Delete_Triggered()
             const int conductorEnd=int(docRoot->conductorEndAfterMeasureEdit(left,right,0));
             if(conductorEnd != docRoot->conductorEndTick)
                 addCommand(new Command_SetConductorEnd(docRoot->conductorEndTick,conductorEnd));
+            if(!docRoot->sysExEventList.isEmpty())
+                addCommand(new Command_RetimeConductorPackets(*docRoot,left,right,0));
             deleteMeasureItems_(left,right);
 
             // adjust the global measure selection to the first non deleted measure
@@ -461,7 +463,8 @@ void CS_LocalMassEdit::insertMeasures(int nMeasures)
                                    EDITOR_MAX_TIME_SIGNATURE_DENOMINATOR;
     const qint64 conductorEnd=docRoot->conductorEndAfterMeasureEdit(left,left,delta);
     bool valid=nMeasures > 0 && canInsertCells_(left,delta,0,docRoot->trackList.size()-1) &&
-               docRoot->supportsTickInterval(0,conductorEnd);
+               docRoot->supportsTickInterval(0,conductorEnd) &&
+               docRoot->canRetimeConductorPackets(left,left,delta);
     for(const DocMeasureItem* item : docRoot->measureItemList)
         if(item->tickPosition >= qMax(1,left) && qint64(item->tickPosition)+delta > maxTick)
             valid=false;
@@ -480,6 +483,8 @@ void CS_LocalMassEdit::insertMeasures(int nMeasures)
     EditorState newState=getEditorState();
     if(conductorEnd != docRoot->conductorEndTick)
         addCommand(new Command_SetConductorEnd(docRoot->conductorEndTick,int(conductorEnd)));
+    if(!docRoot->sysExEventList.isEmpty())
+        addCommand(new Command_RetimeConductorPackets(*docRoot,left,left,ticksToInsert));
     addCommand(new Command_ShiftConductorText(left,ticksToInsert));
     if(getEditorState().selection.ticksLeft == 0)    // Insert measures at the beginning of the piece?
     {

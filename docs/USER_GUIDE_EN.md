@@ -42,6 +42,8 @@ Imported key-signature changes retain their exact tick positions, including with
 
 System Exclusive (SysEx) packets are retained when opening and saving MIDI files, including segmented packets. Packets on ordinary tracks follow selection-based copy, paste, clear, and undo operations; conductor-track packets remain global file data. SysEx packets are not sent during playback or MIDI Thru, so device-specific setup in those packets must be applied separately.
 
+**Next release:** Inserting or deleting whole measures shifts later conductor packets. Setup at tick zero stays in place. Packets in deleted time move to the deletion point to keep multipart messages intact. Whole-measure Paste keeps destination packets at their relative offsets up to the new end and shifts subsequent packets by the length difference. The clipboard omits conductor SysEx.
+
 The application edits Standard MIDI Files. It does not promise to preserve every vendor-specific or malformed MIDI extension. Keep a backup of important originals and verify a saved copy in another MIDI player or editor when file fidelity is critical.
 
 ## 4. Select tracks and time ranges
