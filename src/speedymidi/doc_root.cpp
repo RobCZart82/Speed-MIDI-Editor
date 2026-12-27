@@ -359,6 +359,23 @@ bool DocRoot::supportsTickInterval(qint64 start, qint64 end) const
            start >= 0 && end >= start && end <= maximumSupportedTick();
 }
 
+qint64 DocRoot::conductorPacketTick(quint32 tick, int left, int right, qint64 length)
+{
+    // Keep setup at zero. Retain all fragments in order even when their time is removed.
+    if(tick==0 || qint64(tick)<left)return tick;
+    if(qint64(tick)<right)return qMin(qint64(tick),left+length);
+    return qint64(tick)-(right-left)+length;
+}
+
+bool DocRoot::canRetimeConductorPackets(int left, int right, qint64 length) const
+{
+    if(length<=right-left)return true;
+    for(const auto* packet : sysExEventList)
+        if(conductorPacketTick(packet->tickPosition,left,right,length)>maximumSupportedTick())
+            return false;
+    return true;
+}
+
 qint64 DocRoot::conductorEndAfterMeasureEdit(int left, int right, qint64 insertedLength) const
 {
     // EOT marks an exclusive boundary: edits starting at or after it leave it in place.

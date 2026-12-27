@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retime conductor SysEx during whole-measure edits so late packets no longer extend a shortened track. Preserve setup at tick zero, packet order, raw bytes and Undo/Redo.
+
 - Keep the conductor End-of-Track boundary aligned when inserting, deleting or replacing whole measures, preserving trailing silence and exact Undo/Redo. Reject edits that would move that boundary beyond the supported tick range.
 
 - Make native IPC regression waits condition-driven and bounded, avoiding fixed-delay timer races on busy CI runners without skipping protocol checks.

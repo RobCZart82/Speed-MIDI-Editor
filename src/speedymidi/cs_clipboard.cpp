@@ -594,6 +594,11 @@ void CS_Clipboard::deserializeAndPasteIntoSelection(QDataStream& dataStream, boo
             length=clipboardDoc->measureToTicks(count);
             const int end=docRoot->measureToTicks(first+count);
             shift=length-(qint64(end)-start);
+            if(!docRoot->canRetimeConductorPackets(int(start),end,length))
+            {
+                delete clipboardDoc;
+                return;
+            }
             conductorEnd=docRoot->conductorEndAfterMeasureEdit(int(start),end,length);
         }
         else if(!getEditorState().selection.oneCellSelectedPerTrack())
@@ -736,6 +741,9 @@ void CS_Clipboard::pasteGlobalMeasures(DocRoot* clipboardDoc, const QList<Editor
                                                                     overwriteTickLength));
     if(conductorEnd != docRoot->conductorEndTick)
         addCommand(new Command_SetConductorEnd(docRoot->conductorEndTick,conductorEnd));
+    if(!docRoot->sysExEventList.isEmpty() && overwriteTickLength!=documentOverwriteTicksRight-documentOverwriteTicksLeft)
+        addCommand(new Command_RetimeConductorPackets(*docRoot,documentOverwriteTicksLeft,
+                                                     documentOverwriteTicksRight,overwriteTickLength));
     deleteMeasureItems_(documentOverwriteTicksLeft, documentOverwriteTicksRight);
 
     // ------------------------------------------------------------------------------------------------
